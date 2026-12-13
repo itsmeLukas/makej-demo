@@ -1,0 +1,28 @@
+# .NET build and IDE output
+**/bin/
+**/obj/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+TestResults/
+**/TestResults/
+*.trx
+coverage*/
+.DS_Store
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+**/secrets.json
+**/appsettings.*.local.json
+**/appsettings.local.json
+*.pem
+*.key
+*.pfx
+*.p12
+*.kdbx
+*.sqlite
+*.db
