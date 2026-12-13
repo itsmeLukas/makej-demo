@@ -1,0 +1,72 @@
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Report checked-out tree and PR head tree
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Snapshot integrity"
+            echo "Checked-out commit: $(git rev-parse HEAD)"
+            echo "Checked-out tree: $(git rev-parse 'HEAD^{tree}')"
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+              echo "PR head commit: $PR_HEAD"
+              echo "PR head tree: $(git rev-parse "$PR_HEAD^{tree}")"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify Docker availability
+        run: docker info
+
+      - name: Restore dependencies
+        run: >
+          dotnet restore Makej.slnx
+          -p:NuGetAudit=true
+          -p:NuGetAuditMode=all
+          -p:NuGetAuditLevel=low
+          -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+
+      - name: NuGet vulnerability report
+        run: >
+          dotnet package list --project Makej.slnx
+          --include-transitive
+          --vulnerable
+          --no-restore
+
+      - name: Build solution
+        run: dotnet build Makej.slnx --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test Makej.slnx --configuration Release --no-build
