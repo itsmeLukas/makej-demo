@@ -68,7 +68,7 @@ curl --fail http://127.0.0.1:5162/api/health
 
 Development OpenAPI is available at [http://127.0.0.1:5162/openapi/v1.json](http://127.0.0.1:5162/openapi/v1.json). Follow [demo.http](demo.http) to exercise the API using generated IDs. Stop the API with Ctrl+C and run `docker compose down` to stop the database while retaining its volume. Do not remove the volume unless intentionally deleting local demo data.
 
-The automated tests and build are verified in CI. The complete interactive quick start still requires a separate smoke check.
+The automated tests and build are verified in CI. On 14 December 2026, an isolated quick-start check of the backend snapshot also passed, including Docker Compose, database migrations, API startup and all ten API examples.
 
 ## Author and AI-assisted development
 
@@ -76,4 +76,10 @@ Developed by Lukáš Halouzka. AI-assisted development is used for architecture 
 
 ## Licensing and availability
 
-Private portfolio preparation. Publication and evaluation terms are pending separate approval. No open-source license is granted. Do not deploy this preview publicly or use it for production.
+Copyright © 2026 Lukáš Halouzka. All rights reserved.
+
+This repository is provided for portfolio demonstration and technical evaluation. You may clone, build, run, test and locally modify the code solely for evaluation purposes.
+
+Commercial use, production deployment and redistribution outside the permissions granted by GitHub's Terms of Service or applicable law require prior written permission.
+
+This project is not open source. Third-party dependencies remain subject to their respective licenses.
