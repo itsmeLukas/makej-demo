@@ -1,0 +1,65 @@
+# MAKEJ local API examples
+# Run only against the loopback API from README with synthetic data.
+# After creating the job, replace jobId with the returned id.
+# After creating the task, replace taskId with the returned id.
+# Replace the ID placeholders with valid GUIDs before dependent requests;
+# leaving a placeholder in a GUID-constrained route returns 404.
+# Re-running POST requests creates additional records.
+
+@baseUrl = http://127.0.0.1:5162
+@jobId = REPLACE_WITH_JOB_ID
+@taskId = REPLACE_WITH_TASK_ID
+
+### 1. Health (200)
+GET {{baseUrl}}/api/health
+
+### 2. Create a synthetic job (201)
+POST {{baseUrl}}/api/jobs
+Content-Type: application/json
+
+{
+  "name": "Workshop lighting",
+  "description": "Synthetic portfolio example"
+}
+
+### 3. List jobs (200)
+GET {{baseUrl}}/api/jobs
+
+### 4. Read the created job (200)
+GET {{baseUrl}}/api/jobs/{{jobId}}
+
+### 5. Update the job (204)
+PUT {{baseUrl}}/api/jobs/{{jobId}}
+Content-Type: application/json
+
+{
+  "name": "Workshop lighting inspection",
+  "description": "Synthetic example updated"
+}
+
+### 6. Create a task (201)
+POST {{baseUrl}}/api/jobs/{{jobId}}/tasks
+Content-Type: application/json
+
+{
+  "name": "Check lighting fixtures",
+  "dueDate": null
+}
+
+### 7. Update the task (204)
+PUT {{baseUrl}}/api/jobs/{{jobId}}/tasks/{{taskId}}
+Content-Type: application/json
+
+{
+  "name": "Check and record lighting fixtures",
+  "dueDate": null
+}
+
+### 8. Complete the task (204)
+PUT {{baseUrl}}/api/jobs/{{jobId}}/tasks/{{taskId}}/complete
+
+### 9. Repeat completion (204)
+PUT {{baseUrl}}/api/jobs/{{jobId}}/tasks/{{taskId}}/complete
+
+### 10. Read the job and its tasks (200)
+GET {{baseUrl}}/api/jobs/{{jobId}}
