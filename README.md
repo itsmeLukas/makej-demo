@@ -45,6 +45,7 @@ test -e .env || cp .env.example .env
 # Edit .env before continuing.
 docker compose up -d --wait
 dotnet tool restore --tool-manifest dotnet-tools.json
+dotnet restore Makej.slnx
 ```
 
 Set the connection string in the demo project's User Secrets, replacing the placeholder with your local password. If the password contains connection-string delimiters, use proper Npgsql connection-string quoting.
