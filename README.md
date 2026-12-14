@@ -1,43 +1,78 @@
-# MAKEJ — Backend portfolio preview
+# MAKEJ — Backend portfolio
 
-A local-only technical preview of a job and task management API, prepared for developer portfolio evaluation. This initial snapshot is a backend foundation, not a released product.
+A C#/.NET job and task management API for small trade and field-service teams. This repository is a selected, runnable backend snapshot of an independently developed product, maintained as a developer portfolio.
 
-## Included
+[![Backend CI](https://github.com/itsmeLukas/makej-demo/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/itsmeLukas/makej-demo/actions/workflows/backend-ci.yml)
 
-- ASP.NET Core 10 Minimal APIs organized by vertical slices.
-- EF Core and PostgreSQL, explicit domain methods and migrations.
-- Job creation, listing, details and updates; task creation, updates and completion.
-- Validation, structured logging, ProblemDetails and entity auditing.
-- xUnit and PostgreSQL integration tests using Testcontainers.
+**Status:** local technical preview, not a production-ready application. The snapshot contains the backend foundation; authentication, tenant isolation, UI and voice AI are not included. Use synthetic data only and bind the API to loopback.
 
-Authentication, tenant isolation, a frontend and AI features are not included in this initial snapshot. Do not expose the API to a network, deploy it publicly or use real data.
+## Engineering highlights
 
-## Local verification
+| Area | Implementation |
+| --- | --- |
+| API | ASP.NET Core 10 Minimal APIs, feature-oriented vertical slices, typed results, request DTO validation |
+| Persistence | EF Core, PostgreSQL 17, migrations, async queries, read-only projections |
+| Domain | Encapsulated job and task entities, explicit update methods and task state transition |
+| Reliability | ProblemDetails, correlated error logging, automatic entity timestamps via SaveChangesInterceptor |
+| Testing | xUnit, WebApplicationFactory, real PostgreSQL integration tests with Testcontainers |
+| CI | GitHub Actions, NuGet vulnerability audit, release build and automated tests |
 
-Requires the .NET 10 SDK and a running Docker engine. From the repository root:
+The [initial snapshot's main CI run](https://github.com/itsmeLukas/makej-demo/actions/runs/49113447868) passed 94 tests with zero build warnings or errors (commit `6d686ab`, 13 December 2026). The badge reports the current main workflow, not an assurance of production security.
 
-    dotnet test Makej.slnx --configuration Release
+## Explore the code
 
-The integration tests start their own PostgreSQL containers; the Compose database is not needed for them.
+- [Architecture overview](docs/architecture.md) — request flow, code organization and trade-offs.
+- [Architecture decisions](docs/decisions/README.md) — vertical slices, real database tests and auditing.
+- [API examples](demo.http) — create a job, add a task, update and complete it.
+- [Roadmap](docs/roadmap.md) — current capabilities and planned product work.
 
-## Local API
+## Run the tests
 
-On a POSIX shell, copy .env.example to .env only if .env does not already exist. Set your own local database password, then:
+Install the .NET 10 SDK and start a Docker engine. From the repository root:
 
-    docker compose up -d --wait
-    dotnet tool restore --tool-manifest dotnet-tools.json
+```sh
+dotnet test Makej.slnx --configuration Release
+```
 
-Configure ConnectionStrings:PostgresConnection in the demo project's User Secrets, using host 127.0.0.1, port 5434, database makej_demo, user makej_demo, and the password from your local .env. Do not commit the password or connection string. Example command (replace the placeholder locally):
+Testcontainers starts isolated PostgreSQL containers; the Compose database is not required for these tests.
 
-    dotnet user-secrets set "ConnectionStrings:PostgresConnection" "Host=127.0.0.1;Port=5434;Database=makej_demo;Username=makej_demo;Password=REPLACE_WITH_LOCAL_PASSWORD" --project backend/src/Makej.Api
+## Run the API locally
 
-Apply migrations and run on loopback only:
+The following commands assume a POSIX shell and a trusted local checkout. Create .env from .env.example only if it does not already exist. Replace the example password with your own local value; never commit .env or a connection string.
 
-    ASPNETCORE_ENVIRONMENT=Development dotnet ef database update --project backend/src/Makej.Api
-    ASPNETCORE_ENVIRONMENT=Development dotnet run --project backend/src/Makej.Api --no-launch-profile -- --urls http://127.0.0.1:5162
+```sh
+test -e .env || cp .env.example .env
+# Edit .env before continuing.
+docker compose up -d --wait
+dotnet tool restore --tool-manifest dotnet-tools.json
+```
 
-Check http://127.0.0.1:5162/api/health. Development OpenAPI is available at /openapi/v1.json. Stop the local database with docker compose down (retains data). Do not use down -v unless intentionally deleting local data.
+Set the connection string in the demo project's User Secrets, replacing the placeholder with your local password. If the password contains connection-string delimiters, use proper Npgsql connection-string quoting.
 
-## Status
+```sh
+dotnet user-secrets set "ConnectionStrings:PostgresConnection" \
+  "Host=127.0.0.1;Port=5434;Database=makej_demo;Username=makej_demo;Password=REPLACE_WITH_LOCAL_PASSWORD" \
+  --project backend/src/Makej.Api
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update --project backend/src/Makej.Api
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project backend/src/Makej.Api --no-launch-profile -- --urls http://127.0.0.1:5162
+```
 
-Private preparation snapshot. CI status and local reproducibility must be verified before publication; final documentation, roadmap, authorship disclosure and evaluation terms are pending owner approval. No public release or license grant is implied.
+The HTTP-only local launch may log an HTTPS redirection warning when no HTTPS port is configured. This setup is intentionally restricted to loopback.
+
+From another terminal:
+
+```sh
+curl --fail http://127.0.0.1:5162/api/health
+```
+
+Development OpenAPI is available at [http://127.0.0.1:5162/openapi/v1.json](http://127.0.0.1:5162/openapi/v1.json). Follow [demo.http](demo.http) to exercise the API using generated IDs. Stop the API with Ctrl+C and run `docker compose down` to stop the database while retaining its volume. Do not remove the volume unless intentionally deleting local demo data.
+
+The automated tests and build are verified in CI. The complete interactive quick start still requires a separate smoke check.
+
+## Author and AI-assisted development
+
+Developed by Lukáš Halouzka. AI-assisted development is used for architecture discussions, code reviews, testing, automation and documentation.
+
+## Licensing and availability
+
+Private portfolio preparation. Publication and evaluation terms are pending separate approval. No open-source license is granted. Do not deploy this preview publicly or use it for production.
