@@ -8,24 +8,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Makej.Api.Tests.Data;
 
-public class EntityAuditingTests : IClassFixture<PostgreSqlFixture>, IDisposable
+public class EntityAuditingTests : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {
     private readonly PostgreSqlFixture _fixture;
     private readonly ControlledTimeProvider _clock = new();
     private readonly MakejWebApplicationFactory _factory;
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
     public EntityAuditingTests(PostgreSqlFixture fixture)
     {
         _fixture = fixture;
         _factory = new MakejWebApplicationFactory(fixture.ConnectionString, _clock);
-        _client = _factory.CreateClient();
     }
 
-    public void Dispose()
+    public async Task InitializeAsync()
     {
-        _client.Dispose();
+        _client = await TestAuthentication.CreateAuthenticatedClientAsync(_factory);
+    }
+
+    public Task DisposeAsync()
+    {
+        _client?.Dispose();
         _factory.Dispose();
+        return Task.CompletedTask;
     }
 
     [Fact]
@@ -35,7 +40,7 @@ public class EntityAuditingTests : IClassFixture<PostgreSqlFixture>, IDisposable
         using var jobResponse = await _client.PostAsJsonAsync("/api/jobs",
             new { name = "Audit create", description = "Original" });
         Assert.Equal(HttpStatusCode.Created, jobResponse.StatusCode);
-        var createdJob = await jobResponse.Content.ReadFromJsonAsync<CreateJobResponse>();
+        var createdJob = await jobResponse.Content.ReadFromJsonAsync<CreateJobResponse>(TestApiJson.Options);
         Assert.NotNull(createdJob);
         var job = await ReadJobAsync(createdJob.Id);
         AssertInitialized(job.CreatedAt, job.UpdatedAt);
@@ -44,7 +49,7 @@ public class EntityAuditingTests : IClassFixture<PostgreSqlFixture>, IDisposable
         using var taskResponse = await _client.PostAsJsonAsync($"/api/jobs/{job.Id}/tasks",
             new { name = "Audit task", dueDate = "2026-12-20" });
         Assert.Equal(HttpStatusCode.Created, taskResponse.StatusCode);
-        var createdTask = await taskResponse.Content.ReadFromJsonAsync<CreateJobTaskResponse>();
+        var createdTask = await taskResponse.Content.ReadFromJsonAsync<CreateJobTaskResponse>(TestApiJson.Options);
         Assert.NotNull(createdTask);
 
         // Assert
@@ -196,7 +201,7 @@ public class EntityAuditingTests : IClassFixture<PostgreSqlFixture>, IDisposable
         // Act: both tracked entities change in a single save.
         _clock.Advance();
         job.UpdateDetails("Sync updated job", null);
-        task.UpdateDetails("Sync updated task", null);
+        task.UpdateDetails("Sync updated task", null, null);
         db.SaveChanges();
 
         // Assert

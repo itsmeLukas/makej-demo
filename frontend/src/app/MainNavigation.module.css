@@ -1,0 +1,43 @@
+.navigation {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.items {
+  display: flex;
+  justify-content: space-around;
+  max-width: var(--content-width);
+  margin: 0 auto;
+}
+
+.item {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.item[aria-current] {
+  color: var(--color-accent);
+}
+
+.item:focus-visible {
+  outline-offset: -3px;
+}
+
+.item svg {
+  width: 1.625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

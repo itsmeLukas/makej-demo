@@ -7,23 +7,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Makej.Api.Tests.Features.JobTasks.UpdateJobTask;
 
-public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDisposable
+public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {
     private readonly PostgreSqlFixture _fixture;
     private readonly MakejWebApplicationFactory _factory;
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
     public UpdateJobTaskEndpointTests(PostgreSqlFixture fixture)
     {
         _fixture = fixture;
         _factory = new MakejWebApplicationFactory(_fixture.ConnectionString);
-        _client = _factory.CreateClient();
     }
 
-    public void Dispose()
+    public async Task InitializeAsync()
     {
-        _client.Dispose();
+        _client = await TestAuthentication.CreateAuthenticatedClientAsync(_factory);
+    }
+
+    public Task DisposeAsync()
+    {
+        _client?.Dispose();
         _factory.Dispose();
+        return Task.CompletedTask;
     }
 
     [Fact]
@@ -31,7 +36,7 @@ public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDis
     {
         // Arrange
         var task = await CreatePersistedTaskAsync(completed: true);
-        var request = new UpdateJobTaskRequest(new string('N', 200), new DateOnly(2026, 12, 20));
+        var request = new UpdateJobTaskRequest(new string('N', 200), new DateOnly(2026, 12, 20), null);
 
         // Act
         using var response = await _client.PutAsJsonAsync(
@@ -55,7 +60,7 @@ public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDis
     {
         // Arrange
         var task = await CreatePersistedTaskAsync();
-        var request = new UpdateJobTaskRequest("Updated task", null);
+        var request = new UpdateJobTaskRequest("Updated task", null, null);
 
         // Act
         using var response = await _client.PutAsJsonAsync(
@@ -78,7 +83,7 @@ public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDis
     {
         // Arrange
         var task = await CreatePersistedTaskAsync();
-        var request = new UpdateJobTaskRequest("Updated task", new DateOnly(2026, 12, 21));
+        var request = new UpdateJobTaskRequest("Updated task", new DateOnly(2026, 12, 21), null);
         var uri = $"/api/jobs/{task.JobId}/tasks/{task.Id}";
 
         // Act
@@ -135,7 +140,7 @@ public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDis
         }
 
         var originalTaskCount = await dbContext.JobTasks.CountAsync();
-        var request = new UpdateJobTaskRequest("Updated task", null);
+        var request = new UpdateJobTaskRequest("Updated task", null, null);
 
         // Act
         using var response = await _client.PutAsJsonAsync(
@@ -203,11 +208,62 @@ public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDis
         AssertSameTask(task, persistedTask);
     }
 
-    private async Task<JobTask> CreatePersistedTaskAsync(bool completed = false)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateJobTask_CanReassignAndRemoveAssignee(bool omitAssignee)
+    {
+        var task = await CreatePersistedTaskAsync(assignee: new CrewMember("Petr Novák"));
+        await using var db = _fixture.CreateDbContext();
+        var replacement = new CrewMember("Martin Svoboda");
+        db.CrewMembers.Add(replacement);
+        await db.SaveChangesAsync();
+        var uri = $"/api/jobs/{task.JobId}/tasks/{task.Id}";
+
+        using var reassigned = await _client.PutAsJsonAsync(uri,
+            new UpdateJobTaskRequest(task.Name, task.DueDate, replacement.Id));
+        Assert.Equal(HttpStatusCode.NoContent, reassigned.StatusCode);
+        var assigned = await db.JobTasks.AsNoTracking().SingleAsync(t => t.Id == task.Id);
+        Assert.Equal(replacement.Id, assigned.AssigneeId);
+
+        using var removed = await _client.PutAsJsonAsync(uri,
+            omitAssignee
+                ? (object)new { task.Name, task.DueDate }
+                : new UpdateJobTaskRequest(task.Name, task.DueDate, null));
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        var unassigned = await db.JobTasks.AsNoTracking().SingleAsync(t => t.Id == task.Id);
+        Assert.Null(unassigned.AssigneeId);
+        Assert.Equal(task.Name, unassigned.Name);
+        Assert.Equal(task.DueDate, unassigned.DueDate);
+        Assert.Equal(task.Status, unassigned.Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateJobTask_WithInvalidAssignee_ReturnsBadRequestAndPreservesOriginalTask(bool empty)
+    {
+        var task = await CreatePersistedTaskAsync(assignee: new CrewMember("Petr Novák"));
+        var assigneeId = empty ? Guid.Empty : Guid.NewGuid();
+
+        using var response = await _client.PutAsJsonAsync($"/api/jobs/{task.JobId}/tasks/{task.Id}",
+            new UpdateJobTaskRequest("Should not be saved", null, assigneeId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await using var verification = _fixture.CreateDbContext();
+        var persisted = await verification.JobTasks.SingleAsync(t => t.Id == task.Id);
+        AssertSameTask(task, persisted);
+        Assert.Equal(task.UpdatedAt, persisted.UpdatedAt);
+    }
+
+    private async Task<JobTask> CreatePersistedTaskAsync(bool completed = false, CrewMember? assignee = null)
     {
         await using var dbContext = _fixture.CreateDbContext();
         var job = new Job("Test job");
-        var task = new JobTask(job.Id, "Original task", new DateOnly(2026, 12, 10));
+        var task = new JobTask(job.Id, "Original task", new DateOnly(2026, 12, 10), assignee?.Id);
+
+        if (assignee is not null)
+            dbContext.CrewMembers.Add(assignee);
 
         if (completed)
             task.Complete();
@@ -227,6 +283,7 @@ public class UpdateJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDis
         Assert.Equal(expected.JobId, actual.JobId);
         Assert.Equal(expected.Name, actual.Name);
         Assert.Equal(expected.DueDate, actual.DueDate);
+        Assert.Equal(expected.AssigneeId, actual.AssigneeId);
         Assert.Equal(expected.Status, actual.Status);
         Assert.Equal(expected.CreatedAt, actual.CreatedAt);
     }

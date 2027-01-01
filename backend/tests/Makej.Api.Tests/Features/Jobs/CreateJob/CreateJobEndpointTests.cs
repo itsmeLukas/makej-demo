@@ -1,31 +1,39 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Makej.Api.Data;
 using Makej.Api.Features.Jobs.CreateJob;
 using Makej.Api.Models;
+using Makej.Api.Models.AiProposals;
 using Makej.Api.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace Makej.Api.Tests.Features.Jobs.CreateJob;
 
-public class CreateJobEndpointTests : IClassFixture<PostgreSqlFixture>, IDisposable
+public class CreateJobEndpointTests : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {
     private readonly PostgreSqlFixture _fixture;
     private readonly MakejWebApplicationFactory _factory;
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
     public CreateJobEndpointTests(PostgreSqlFixture fixture)
     {
         _fixture = fixture;
         _factory = new MakejWebApplicationFactory(_fixture.ConnectionString);
-        _client = _factory.CreateClient();
-
     }
 
-    public void Dispose()
+    public async Task InitializeAsync()
     {
-        _client.Dispose();
+        _client = await TestAuthentication.CreateAuthenticatedClientAsync(_factory);
+    }
+
+    public Task DisposeAsync()
+    {
+        _client?.Dispose();
         _factory.Dispose();
+        return Task.CompletedTask;
     }
 
     [Fact]
@@ -52,8 +60,12 @@ public class CreateJobEndpointTests : IClassFixture<PostgreSqlFixture>, IDisposa
         // Assert
         Assert.Equal(HttpStatusCode.Created, httpResponse.StatusCode);
 
-        var jobResponse = await httpResponse.Content
-            .ReadFromJsonAsync<CreateJobResponse>();
+        var json = await httpResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var status = json.GetProperty("status");
+        Assert.Equal(JsonValueKind.String, status.ValueKind);
+        Assert.Equal("Active", status.GetString());
+
+        var jobResponse = json.Deserialize<CreateJobResponse>(TestApiJson.Options);
 
         Assert.NotNull(jobResponse);
         Assert.Equal(jobRequest.Name, jobResponse.Name);
@@ -74,6 +86,22 @@ public class CreateJobEndpointTests : IClassFixture<PostgreSqlFixture>, IDisposa
         Assert.Equal(jobResponse.Description, jobPersisted.Description);
         Assert.Equal(jobResponse.Status, jobPersisted.Status);
         Assert.Equal(jobResponse.Id, jobPersisted.Id);
+    }
+
+    [Fact]
+    public void HttpJsonOptions_WhenDeserializingEnums_RejectsNumericAndUnknownValues()
+    {
+        // Use the real Minimal API configuration, not the test client's options.
+        var options = _factory.Services.GetRequiredService<IOptions<HttpJsonOptions>>()
+            .Value.SerializerOptions;
+
+        Assert.Equal(JobStatus.Active, JsonSerializer.Deserialize<JobStatus>("\"Active\"", options));
+        Assert.Equal(AiActionType.CreateJob, JsonSerializer.Deserialize<AiActionType>("\"CreateJob\"", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<JobStatus>("0", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<JobStatus>("\"0\"", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<JobStatus>("\"UnknownStatus\"", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AiActionType>("0", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AiActionType>("\"0\"", options));
     }
 
     [Theory]

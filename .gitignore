@@ -12,6 +12,11 @@ TestResults/
 coverage*/
 .DS_Store
 
+# Frontend dependencies and build output
+node_modules/
+/frontend/dist/
+/backend/src/Makej.Api/wwwroot/
+
 # Local configuration and secrets
 .env
 .env.*

@@ -5,21 +5,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Makej.Api.Tests.Features.JobTasks.CompleteJobTask;
 
-public class CompleteJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IDisposable
+public class CompleteJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {
     private readonly PostgreSqlFixture _fixture;
     private readonly MakejWebApplicationFactory _factory;
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
     public CompleteJobTaskEndpointTests(PostgreSqlFixture fixture)
     {
         _fixture = fixture;
         _factory = new MakejWebApplicationFactory(_fixture.ConnectionString);
-        _client = _factory.CreateClient();
     }
-    public void Dispose()
+
+    public async Task InitializeAsync()
     {
-        _client.Dispose();
+        _client = await TestAuthentication.CreateAuthenticatedClientAsync(_factory);
+    }
+
+    public Task DisposeAsync()
+    {
+        _client?.Dispose();
         _factory.Dispose();
+        return Task.CompletedTask;
     }
 
     [Fact]
@@ -28,7 +34,9 @@ public class CompleteJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, ID
         //Arrange
         await using var dbContext = _fixture.CreateDbContext();
         var job = new Job("Test job", "Test description");
-        var jobTask = new JobTask(job.Id, "Test Task", new DateOnly(2026, 12, 1));
+        var member = new CrewMember("Petr Novák");
+        var jobTask = new JobTask(job.Id, "Test Task", new DateOnly(2026, 12, 1), member.Id);
+        dbContext.CrewMembers.Add(member);
         dbContext.Jobs.Add(job);
         dbContext.JobTasks.Add(jobTask);
         await dbContext.SaveChangesAsync();
@@ -44,6 +52,7 @@ public class CompleteJobTaskEndpointTests : IClassFixture<PostgreSqlFixture>, ID
 
         Assert.NotNull(persistedJobTask);
         Assert.Equal(JobTaskStatus.Completed, persistedJobTask.Status);
+        Assert.Equal(member.Id, persistedJobTask.AssigneeId);
     }
 
     [Fact]

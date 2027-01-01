@@ -7,5 +7,6 @@ public record JobTaskResponse(
     string Name,
     DateOnly? DueDate,
     JobTaskStatus Status,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    Guid? AssigneeId
 );

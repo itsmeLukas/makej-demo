@@ -61,7 +61,7 @@ public class JobTaskTests
         var dueDate = new DateOnly(2026, 12, 20);
 
         // Act
-        task.UpdateDetails(name, dueDate);
+        task.UpdateDetails(name, dueDate, null);
 
         // Assert
         Assert.Equal(name, task.Name);
@@ -78,7 +78,7 @@ public class JobTaskTests
 
         // Act & Assert
         var exception = Assert.Throws<ArgumentException>(() =>
-            task.UpdateDetails(invalidName, new DateOnly(2026, 12, 20)));
+            task.UpdateDetails(invalidName, new DateOnly(2026, 12, 20), null));
 
         Assert.Equal("name", exception.ParamName);
         Assert.Equal("Original task", task.Name);
@@ -97,10 +97,30 @@ public class JobTaskTests
 
         // Act & Assert
         var exception = Assert.Throws<ArgumentException>(() =>
-            task.UpdateDetails(name!, null));
+            task.UpdateDetails(name!, null, null));
 
         Assert.Equal("name", exception.ParamName);
         Assert.Equal("Original task", task.Name);
         Assert.Equal(originalDueDate, task.DueDate);
+    }
+
+    [Fact]
+    public void CreateJobTask_WithEmptyAssigneeId_ThrowsArgumentException()
+    {
+        Assert.Throws<ArgumentException>(() => new JobTask(Guid.NewGuid(), "Task", assigneeId: Guid.Empty));
+    }
+
+    [Fact]
+    public void UpdateDetails_WithEmptyAssigneeId_ThrowsAndPreservesDetails()
+    {
+        var memberId = Guid.NewGuid();
+        var dueDate = new DateOnly(2026, 12, 20);
+        var task = new JobTask(Guid.NewGuid(), "Original task", dueDate, memberId);
+
+        Assert.Throws<ArgumentException>(() => task.UpdateDetails("New name", null, Guid.Empty));
+
+        Assert.Equal("Original task", task.Name);
+        Assert.Equal(dueDate, task.DueDate);
+        Assert.Equal(memberId, task.AssigneeId);
     }
 }

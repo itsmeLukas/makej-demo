@@ -65,6 +65,7 @@ public class EntityAuditingMigrationTests : IClassFixture<PostgreSqlFixture>
         Assert.Equal(JobTaskStatus.Completed, task.Status);
         Assert.Equal(taskCreated, task.CreatedAt);
         Assert.Equal(taskCreated, task.UpdatedAt);
+        Assert.Null(task.AssigneeId);
         Assert.Equal(DateTimeKind.Utc, task.UpdatedAt.Kind);
     }
 }

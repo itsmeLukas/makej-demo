@@ -6,5 +6,6 @@ public record UpdateJobTaskRequest(
     [Required]
     [StringLength(200)]
     string Name,
-    DateOnly? DueDate
+    DateOnly? DueDate,
+    Guid? AssigneeId
 );

@@ -9,7 +9,7 @@ public static class CreateJobTaskEndpoint
 {
     public static void MapCreateJobTaskEndpoint(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/jobs/{jobId:guid}/tasks", async Task<Results<Created<CreateJobTaskResponse>, NotFound>> (Guid jobId,
+        app.MapPost("/api/jobs/{jobId:guid}/tasks", async Task<Results<Created<CreateJobTaskResponse>, NotFound, BadRequest>> (Guid jobId,
         CreateJobTaskRequest request,
         MakejDbContext dbContext,
         CancellationToken cancellation,
@@ -20,10 +20,20 @@ public static class CreateJobTaskEndpoint
 
             if (!jobExists) return TypedResults.NotFound();
 
+
+            if (request.AssigneeId is not null)
+            {
+                if (request.AssigneeId == Guid.Empty
+                || !await dbContext.CrewMembers
+                    .AnyAsync(c => c.Id == request.AssigneeId, cancellation))
+                    return TypedResults.BadRequest();
+            }
+
             var jobTask = new JobTask(
                 jobId,
                 request.Name,
-                request.DueDate
+                request.DueDate,
+                request.AssigneeId
             );
 
             dbContext.JobTasks.Add(jobTask);
@@ -40,7 +50,8 @@ public static class CreateJobTaskEndpoint
                     jobTask.Name,
                     jobTask.DueDate,
                     jobTask.Status,
-                    jobTask.CreatedAt
+                    jobTask.CreatedAt,
+                    jobTask.AssigneeId
                 ));
         });
     }
