@@ -7,23 +7,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Makej.Api.Tests.Features.Jobs.UpdateJob;
 
-public class UpdateJobEndpointTests : IClassFixture<PostgreSqlFixture>, IDisposable
+public class UpdateJobEndpointTests : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {
     private readonly PostgreSqlFixture _fixture;
     private readonly MakejWebApplicationFactory _factory;
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
     public UpdateJobEndpointTests(PostgreSqlFixture fixture)
     {
         _fixture = fixture;
         _factory = new MakejWebApplicationFactory(_fixture.ConnectionString);
-        _client = _factory.CreateClient();
     }
 
-    public void Dispose()
+    public async Task InitializeAsync()
     {
-        _client.Dispose();
+        _client = await TestAuthentication.CreateAuthenticatedClientAsync(_factory);
+    }
+
+    public Task DisposeAsync()
+    {
+        _client?.Dispose();
         _factory.Dispose();
+        return Task.CompletedTask;
     }
 
     [Fact]

@@ -11,14 +11,24 @@ public class JobTask : IAuditableEntity
     public JobTaskStatus Status { get; private set; } = JobTaskStatus.Pending;
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; private set; }
+    public Guid? AssigneeId { get; private set; }
 
-    public JobTask(Guid jobId, string name, DateOnly? dueDate = null)
+    public JobTask(Guid jobId, string name, DateOnly? dueDate = null, Guid? assigneeId = null)
     {
         ValidateJobId(jobId);
         ValidateName(name);
+        ValidateAssigneeId(assigneeId);
         JobId = jobId;
         Name = name;
         DueDate = dueDate;
+        AssigneeId = assigneeId;
+    }
+
+    private static void ValidateAssigneeId(Guid? id)
+    {
+        if (id == Guid.Empty)
+            throw new ArgumentException(
+                    "AssigneeId cannot be empty.", nameof(id));
     }
 
     private static void ValidateName(string name)
@@ -44,11 +54,13 @@ public class JobTask : IAuditableEntity
         }
     }
 
-    public void UpdateDetails(string name, DateOnly? dueDate)
+    public void UpdateDetails(string name, DateOnly? dueDate, Guid? assigneeId)
     {
         ValidateName(name);
+        ValidateAssigneeId(assigneeId);
         Name = name;
         DueDate = dueDate;
+        AssigneeId = assigneeId;
     }
 
     public void Complete()

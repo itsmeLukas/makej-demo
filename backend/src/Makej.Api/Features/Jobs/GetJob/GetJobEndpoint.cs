@@ -23,12 +23,15 @@ public static class GetJobEndpoint
                     j.Status,
                     j.CreatedAt,
                     j.JobTasks
+                        .OrderBy(t => t.CreatedAt)
+                        .ThenBy(t => t.Id)
                         .Select(t => new JobTaskResponse(
                             t.Id,
                             t.Name,
                             t.DueDate,
                             t.Status,
-                            t.CreatedAt
+                            t.CreatedAt,
+                            t.AssigneeId
                         )).ToList()
                 ))
                 .SingleOrDefaultAsync(cancellation);

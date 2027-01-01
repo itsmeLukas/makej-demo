@@ -13,7 +13,6 @@ using Makej.Api.Shared.ErrorHandling;
 using Makej.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -43,7 +42,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     public async Task GetJobs_WhenUnexpectedExceptionOccurs_ReturnsSafeInternalServerError(string environment)
     {
         // Arrange
-        using var client = CreateClient(environment, new InvalidOperationException(SensitiveMarker));
+        using var client = await CreateClientAsync(environment, new InvalidOperationException(SensitiveMarker));
 
         // Act
         using var response = await client.GetAsync("/api/jobs");
@@ -59,7 +58,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     {
         // Arrange
         var logs = new TestLogProvider();
-        using var client = CreateClient("Production", accept: "application/json", logProvider: logs);
+        using var client = await CreateClientAsync("Production", accept: "application/json", logProvider: logs);
 
         // Act
         using var response = await client.PostAsJsonAsync("/api/jobs",
@@ -80,7 +79,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     {
         // Arrange
         var logs = new TestLogProvider();
-        using var client = CreateClient("Production", accept: "application/json", logProvider: logs);
+        using var client = await CreateClientAsync("Production", accept: "application/json", logProvider: logs);
         await using var dbContext = _fixture.CreateDbContext();
         var job = new Job("Test job");
         dbContext.Jobs.Add(job);
@@ -109,7 +108,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
         var logs = new TestLogProvider();
         var missingJobId = Guid.NewGuid();
         var interceptor = new InvalidJobTaskForeignKeyInterceptor(missingJobId);
-        using var client = CreateClient("Production", logProvider: logs, saveInterceptor: interceptor);
+        using var client = await CreateClientAsync("Production", logProvider: logs, saveInterceptor: interceptor);
         await using var dbContext = _fixture.CreateDbContext();
         var job = new Job("Test job");
         dbContext.Jobs.Add(job);
@@ -143,7 +142,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     {
         // Arrange: fail inside SaveChangesAsync, after the entity has an ID.
         var logs = new TestLogProvider();
-        using var client = CreateClient("Production", logProvider: logs, failSave: true);
+        using var client = await CreateClientAsync("Production", logProvider: logs, failSave: true);
 
         // Act
         using var response = await client.PostAsJsonAsync("/api/jobs", new { name = "Test job" });
@@ -163,7 +162,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
         // Arrange
         var exception = new InvalidOperationException(SensitiveMarker);
         var logs = new TestLogProvider();
-        using var client = CreateClient(environment, exception, logProvider: logs);
+        using var client = await CreateClientAsync(environment, exception, logProvider: logs);
 
         // Act
         using var response = await client.GetAsync("/api/jobs");
@@ -186,7 +185,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     {
         // Arrange: Development is intentionally used to detect accidental exception disclosure.
         var logs = new TestLogProvider();
-        using var client = CreateClient("Development", new InvalidOperationException(SensitiveMarker), accept, logs);
+        using var client = await CreateClientAsync("Development", new InvalidOperationException(SensitiveMarker), accept, logs);
 
         // Act
         using var response = await client.GetAsync("/api/jobs");
@@ -217,7 +216,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     {
         // Arrange: synthetic status preservation, not a Kestrel request-body size test.
         var logs = new TestLogProvider();
-        using var client = CreateClient("Production", new BadHttpRequestException(SensitiveMarker, statusCode), logProvider: logs);
+        using var client = await CreateClientAsync("Production", new BadHttpRequestException(SensitiveMarker, statusCode), logProvider: logs);
 
         // Act
         using var response = await client.GetAsync("/api/jobs");
@@ -236,7 +235,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     public async Task CreateJobTask_WithInvalidJson_ReturnsSafeBadRequest(string environment, string json)
     {
         // Arrange
-        using var client = CreateClient(environment);
+        using var client = await CreateClientAsync(environment);
         var job = new Job("Test job");
         await using var dbContext = _fixture.CreateDbContext();
         dbContext.Jobs.Add(job);
@@ -257,7 +256,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     public async Task CreateJobTask_WithEmptyName_ReturnsValidationProblemDetails()
     {
         // Arrange
-        using var client = CreateClient("Production");
+        using var client = await CreateClientAsync("Production");
         var job = new Job("Test job");
         await using var dbContext = _fixture.CreateDbContext();
         dbContext.Jobs.Add(job);
@@ -280,7 +279,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     {
         // Arrange
         var logs = new TestLogProvider();
-        using var client = CreateClient("Production", logProvider: logs);
+        using var client = await CreateClientAsync("Production", logProvider: logs);
 
         // Act
         using var response = await client.GetAsync($"/api/jobs/{Guid.NewGuid()}");
@@ -295,7 +294,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     public async Task CompleteJobTask_WhenCancelled_ReturnsConflictProblemDetails()
     {
         // Arrange
-        using var client = CreateClient("Production");
+        using var client = await CreateClientAsync("Production");
         await using var dbContext = _fixture.CreateDbContext();
         var job = new Job("Test job");
         var task = new JobTask(job.Id, "Cancelled task");
@@ -316,7 +315,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
     public async Task UpdateJobTask_WithValidRequest_ReturnsNoContentWithoutProblemDetails()
     {
         // Arrange
-        using var client = CreateClient("Production");
+        using var client = await CreateClientAsync("Production");
         await using var dbContext = _fixture.CreateDbContext();
         var job = new Job("Test job");
         var task = new JobTask(job.Id, "Original task");
@@ -333,7 +332,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
         Assert.Empty(await response.Content.ReadAsByteArrayAsync());
     }
 
-    private HttpClient CreateClient(
+    private async Task<HttpClient> CreateClientAsync(
         string environment,
         Exception? exception = null,
         string? accept = "application/problem+json",
@@ -369,11 +368,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
             }
         });
 
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri("https://localhost"),
-            AllowAutoRedirect = false
-        });
+        var client = await TestAuthentication.CreateAuthenticatedClientAsync(factory);
         if (accept is not null)
         {
             client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
@@ -482,8 +477,11 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
             CancellationToken cancellationToken = default)
         {
             var task = eventData.Context!.ChangeTracker.Entries<JobTask>()
-                .Single(entry => entry.State == EntityState.Added);
-            task.Property(t => t.JobId).CurrentValue = missingJobId;
+                .SingleOrDefault(entry => entry.State == EntityState.Added);
+            if (task is not null)
+            {
+                task.Property(t => t.JobId).CurrentValue = missingJobId;
+            }
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
 
@@ -500,7 +498,16 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result,
             CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException(SensitiveMarker);
+        {
+            // Fail the business write, not creation of the authenticated test account.
+            if (eventData.Context!.ChangeTracker.Entries<Job>()
+                .Any(entry => entry.State == EntityState.Added))
+            {
+                throw new InvalidOperationException(SensitiveMarker);
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     private sealed class ThrowingCommandInterceptor(Exception exception) : DbCommandInterceptor
@@ -510,6 +517,14 @@ public class GlobalExceptionHandlerTests : IClassFixture<PostgreSqlFixture>, IDi
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
-            => throw exception;
+        {
+            // Identity must be able to query AspNetUsers before the business endpoint runs.
+            if (command.CommandText.Contains("\"Jobs\"", StringComparison.Ordinal))
+            {
+                throw exception;
+            }
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 }

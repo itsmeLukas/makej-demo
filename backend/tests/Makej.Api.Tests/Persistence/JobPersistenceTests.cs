@@ -142,4 +142,24 @@ public class JobPersistenceTests : IClassFixture<PostgreSqlFixture>
             PostgresErrorCodes.ForeignKeyViolation,
             postgresException.SqlState);
     }
+
+    [Fact]
+    public async Task DeleteCrewMember_WhenAssignedToTask_ThrowsForeignKeyViolation()
+    {
+        await using var db = _fixture.CreateDbContext();
+        var job = new Job("Assigned job");
+        var member = new CrewMember("Petr Novák");
+        var task = new JobTask(job.Id, "Assigned task", assigneeId: member.Id);
+        db.Jobs.Add(job);
+        db.CrewMembers.Add(member);
+        db.JobTasks.Add(task);
+        await db.SaveChangesAsync();
+
+        await using var deletion = _fixture.CreateDbContext();
+        var persistedMember = await deletion.CrewMembers.SingleAsync(c => c.Id == member.Id);
+        deletion.CrewMembers.Remove(persistedMember);
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => deletion.SaveChangesAsync());
+        var postgres = Assert.IsType<PostgresException>(exception.InnerException);
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, postgres.SqlState);
+    }
 }

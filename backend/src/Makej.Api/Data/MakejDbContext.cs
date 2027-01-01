@@ -1,14 +1,20 @@
 using Makej.Api.Models;
+using Makej.Api.Models.AiProposals;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Makej.Api.Data;
 
-public class MakejDbContext(DbContextOptions<MakejDbContext> options) : DbContext(options)
+public class MakejDbContext(DbContextOptions<MakejDbContext> options) : IdentityUserContext<IdentityUser<Guid>, Guid>(options)
 {
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<JobTask> JobTasks => Set<JobTask>();
+    public DbSet<CrewMember> CrewMembers => Set<CrewMember>();
+    public DbSet<AiProposal> AiProposals => Set<AiProposal>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
         // Entity configuration
         modelBuilder.Entity<Job>()
             .HasMany(job => job.JobTasks)
@@ -33,5 +39,33 @@ public class MakejDbContext(DbContextOptions<MakejDbContext> options) : DbContex
         modelBuilder.Entity<Job>()
             .Navigation(job => job.JobTasks)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        modelBuilder.Entity<JobTask>()
+            .HasOne<CrewMember>()
+            .WithMany()
+            .HasForeignKey(task => task.AssigneeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CrewMember>()
+            .Property(crewMember => crewMember.Name)
+            .IsRequired()
+            .HasMaxLength(100);
+
+        modelBuilder.Entity<CrewMember>()
+            .Property(crewMember => crewMember.Nickname)
+            .HasMaxLength(50);
+
+        modelBuilder.Entity<AiProposal>()
+            .Property(p => p.Name)
+            .IsRequired()
+            .HasMaxLength(100);
+
+        modelBuilder.Entity<AiProposal>()
+            .Property(p => p.Description)
+            .HasMaxLength(1000);
+
+        modelBuilder.Entity<AiProposal>()
+            .Property(p => p.Status)
+            .IsConcurrencyToken();
     }
 }

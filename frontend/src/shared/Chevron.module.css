@@ -1,0 +1,9 @@
+.chevron {
+  flex: none;
+  width: 0.625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
